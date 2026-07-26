@@ -1,0 +1,51 @@
+.home__hero {
+  max-width: 720px;
+  margin: 56px auto 40px;
+  padding: 0 24px;
+  text-align: center;
+}
+
+.home__eyebrow {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--turmeric-deep);
+  margin-bottom: 14px;
+}
+
+.home__title {
+  font-size: 34px;
+  line-height: 1.25;
+  margin-bottom: 18px;
+}
+
+.home__sub {
+  color: var(--ink-soft);
+  font-size: 15px;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.home__list {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 0 24px 64px;
+}
+
+.home__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 18px;
+}
+
+.home__status {
+  text-align: center;
+  color: var(--ink-soft);
+  padding: 40px 0;
+}
+
+.home__status--error {
+  color: var(--missing);
+}
