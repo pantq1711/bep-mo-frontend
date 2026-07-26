@@ -1,0 +1,35 @@
+/*
+  Token system — Bếp Mở
+  Chủ đề: minh bạch qua bằng chứng, không phải "review app". Bảng màu lấy cảm hứng
+  từ giấy kraft (hồ sơ, tài liệu) + mực than + vàng nghệ (chợ nguyên liệu Việt) —
+  cố tình tránh cặp cream/terracotta hay bị AI dùng mặc định.
+*/
+
+:root {
+  /* Màu nền/chữ chính — giấy kraft, không phải trắng/đen thuần */
+  --ink: #211c16;
+  --ink-soft: #4a4239;
+  --paper: #f6f1e6;
+  --paper-raised: #fffdf8;
+  --line: #ddd2b8;
+  --line-strong: #b8a980;
+
+  /* Accent — vàng nghệ (chợ nguyên liệu), dùng có kiểm soát */
+  --turmeric: #d9990f;
+  --turmeric-deep: #a8730a;
+
+  /* Trạng thái — xanh rêu "đã xác thực", đỏ đất "thiếu/cảnh báo" */
+  --verified: #3f6b4f;
+  --verified-soft: #e4ede6;
+  --missing: #a8442a;
+  --missing-soft: #f3e4de;
+
+  /* Typography */
+  --font-display: "Fraunces", "Iowan Old Style", serif;
+  --font-body: "Inter", -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --radius-sm: 4px;
+  --radius-md: 10px;
+  --shadow-card: 0 1px 2px rgba(33, 28, 22, 0.06), 0 4px 14px rgba(33, 28, 22, 0.05);
+}
