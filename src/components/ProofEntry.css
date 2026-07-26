@@ -1,0 +1,41 @@
+.proof-entry {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px dashed var(--line);
+}
+
+.proof-entry:last-child {
+  border-bottom: none;
+}
+
+.proof-entry__index {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--line-strong);
+  width: 20px;
+  flex-shrink: 0;
+}
+
+.proof-entry__body {
+  flex: 1;
+}
+
+.proof-entry__type {
+  font-weight: 500;
+  font-size: 14px;
+}
+
+.proof-entry__note {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.proof-entry__date {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-soft);
+  flex-shrink: 0;
+}

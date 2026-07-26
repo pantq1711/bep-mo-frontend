@@ -1,0 +1,33 @@
+.dish-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.dish-row:last-child {
+  border-bottom: none;
+}
+
+.dish-row__name {
+  font-weight: 500;
+}
+
+.dish-row__category {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.dish-row__desc {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.dish-row__price {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  flex-shrink: 0;
+}

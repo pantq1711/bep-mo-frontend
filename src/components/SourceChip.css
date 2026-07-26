@@ -1,0 +1,19 @@
+.source-chip {
+  display: inline-flex;
+  flex-direction: column;
+  padding: 8px 14px;
+  border: 1px solid var(--verified);
+  background: var(--verified-soft);
+  border-radius: var(--radius-sm);
+}
+
+.source-chip__name {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.source-chip__type {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--verified);
+}
