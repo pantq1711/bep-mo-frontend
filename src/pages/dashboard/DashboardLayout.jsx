@@ -1,0 +1,95 @@
+import { useCallback, useEffect, useState } from "react";
+import { NavLink, Navigate, Outlet, useLocation } from "react-router-dom";
+import { getMyRestaurant, getTransparencyScore } from "../../api/restaurants";
+import TransparencyStamp from "../../components/TransparencyStamp";
+import "./DashboardLayout.css";
+
+const TABS = [
+  { to: "/dashboard", label: "Tổng quan", end: true },
+  { to: "/dashboard/dishes", label: "Món ăn" },
+  { to: "/dashboard/videos", label: "Video minh bạch" },
+  { to: "/dashboard/ingredient-sources", label: "Nguồn nguyên liệu" },
+  { to: "/dashboard/proofs", label: "Bằng chứng gần đây" },
+];
+
+export default function DashboardLayout() {
+  const location = useLocation();
+  const [restaurant, setRestaurant] = useState(null);
+  const [score, setScore] = useState(null);
+  const [status, setStatus] = useState("loading"); // loading | ready | needsCreate | error
+
+  const reload = useCallback(() => {
+    setStatus("loading");
+    getMyRestaurant()
+      .then((r) => {
+        setRestaurant(r);
+        return getTransparencyScore(r.id);
+      })
+      .then((s) => {
+        setScore(s);
+        setStatus("ready");
+      })
+      .catch((err) => {
+        if (err.response?.status === 404) {
+          setStatus("needsCreate");
+        } else {
+          setStatus("error");
+        }
+      });
+  }, []);
+
+  useEffect(() => {
+    reload();
+  }, [reload]);
+
+  // Đang ở /dashboard/new (trang tạo hồ sơ lần đầu) thì không áp shell/tab nav —
+  // trang đó tự render toàn màn hình, chỉ cần cho qua.
+  if (location.pathname === "/dashboard/new") {
+    return <Outlet context={{ restaurant, reload }} />;
+  }
+
+  if (status === "loading") {
+    return <p className="dash__status">Đang tải hồ sơ quán…</p>;
+  }
+
+  if (status === "needsCreate") {
+    return <Navigate to="/dashboard/new" replace />;
+  }
+
+  if (status === "error") {
+    return (
+      <p className="dash__status dash__status--error">
+        Không tải được dữ liệu quán. Kiểm tra lại backend có đang chạy không rồi thử lại.
+      </p>
+    );
+  }
+
+  return (
+    <div className="dash">
+      <header className="dash__header">
+        <div>
+          <p className="dash__eyebrow">Bảng quản lý quán</p>
+          <h1 className="dash__name">{restaurant.name}</h1>
+        </div>
+        <TransparencyStamp score={score.score} maxScore={score.maxScore} />
+      </header>
+
+      <nav className="dash__tabs">
+        {TABS.map((tab) => (
+          <NavLink
+            key={tab.to}
+            to={tab.to}
+            end={tab.end}
+            className={({ isActive }) => "dash__tab" + (isActive ? " dash__tab--active" : "")}
+          >
+            {tab.label}
+          </NavLink>
+        ))}
+      </nav>
+
+      <div className="dash__content">
+        <Outlet context={{ restaurant, score, reload }} />
+      </div>
+    </div>
+  );
+}
