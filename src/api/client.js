@@ -33,7 +33,13 @@ api.interceptors.response.use(
   async (error) => {
     const original = error.config;
 
-    if (error.response?.status === 401 && !original._retry && getRefreshToken()) {
+    if (
+      error.response?.status === 401 &&
+      original &&
+      !original._retry &&
+      !original?.skipAuthRefresh &&
+      getRefreshToken()
+    ) {
       original._retry = true;
       try {
         if (!refreshPromise) {

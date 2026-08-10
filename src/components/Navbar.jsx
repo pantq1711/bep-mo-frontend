@@ -19,9 +19,11 @@ export default function Navbar() {
       <nav className="navbar__links">
         {user ? (
           <>
-            <Link to="/dashboard" className="navbar__link">
-              Bảng quản lý
-            </Link>
+            {user.role === "RESTAURANT_OWNER" && (
+              <Link to="/dashboard" className="navbar__link">
+                Bảng quản lý
+              </Link>
+            )}
             <span className="navbar__email">{user.email}</span>
             <button className="navbar__link-btn" onClick={handleLogout}>
               Đăng xuất

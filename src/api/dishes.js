@@ -1,7 +1,7 @@
 import { api } from "./client";
 
-// availableOnly=false mặc định — owner cần thấy cả món đang ẩn (isAvailable=false)
-// để quản lý, khác với trang public (RestaurantProfilePage) chỉ hiện món đang bán.
+// Owner gửi availableOnly=false rõ ràng để quản lý cả món đang ẩn;
+// public API mặc định chỉ trả món đang bán.
 export function listDishesForOwner(restaurantId) {
   return api
     .get(`/restaurants/${restaurantId}/dishes`, { params: { availableOnly: false } })

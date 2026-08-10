@@ -36,7 +36,7 @@ export default function App() {
         <Route
           path="/dashboard"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute requiredRole="RESTAURANT_OWNER">
               <DashboardLayout />
             </ProtectedRoute>
           }

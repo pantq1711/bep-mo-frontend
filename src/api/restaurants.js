@@ -1,7 +1,18 @@
 import { api } from "./client";
 
-export function listRestaurants(page = 0, size = 20) {
-  return api.get("/restaurants", { params: { page, size } }).then((r) => r.data);
+export function listRestaurants({ page = 0, size = 12, query = "", category = "" } = {}) {
+  const params = { page, size };
+  const normalizedQuery = query.trim();
+  const normalizedCategory = category.trim();
+
+  if (normalizedQuery) params.q = normalizedQuery;
+  if (normalizedCategory) params.category = normalizedCategory;
+
+  return api.get("/restaurants", { params }).then((r) => r.data);
+}
+
+export function listRestaurantCategories() {
+  return api.get("/restaurants/categories").then((r) => r.data);
 }
 
 export function getRestaurant(id) {
