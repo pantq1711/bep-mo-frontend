@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
+import { uploadToCloudinary, isCloudinaryConfigured } from "../../api/cloudinary";
 import { listVideos, uploadVideo, hideVideo, deleteVideo } from "../../api/videos";
+import { formatBytes, readVideoDuration } from "../../utils/media";
 import "./DashboardVideosPage.css";
 
 const VIDEO_TYPES = [
@@ -10,19 +12,14 @@ const VIDEO_TYPES = [
   { value: "PREP", label: "Sơ chế" },
 ];
 
-const EMPTY_FORM = {
-  type: VIDEO_TYPES[0].value,
-  cloudinaryUrl: "",
-  cloudinaryPublicId: "",
-  thumbnailUrl: "",
-  durationSeconds: "",
-  fileSizeBytes: "",
-};
-
 export default function DashboardVideosPage() {
   const { restaurant, reload: reloadDashboard } = useOutletContext();
+  const fileInputRef = useRef(null);
   const [videos, setVideos] = useState(null);
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [type, setType] = useState(VIDEO_TYPES[0].value);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [uploadedAsset, setUploadedAsset] = useState(null);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -33,29 +30,94 @@ export default function DashboardVideosPage() {
 
   useEffect(reload, [restaurant.id]);
 
-  function update(field) {
-    return (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
+  function resetUploadState() {
+    setSelectedFile(null);
+    setUploadedAsset(null);
+    setUploadProgress(0);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
+
+  function handleFileChange(e) {
+    const file = e.target.files?.[0] ?? null;
+    setSelectedFile(file);
+    setUploadedAsset(null);
+    setUploadProgress(0);
+    setError(null);
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (!selectedFile && !uploadedAsset) {
+      setError("Chọn một file video trước khi đăng.");
+      return;
+    }
+
     setBusy(true);
     setError(null);
+
+    let asset = uploadedAsset;
+    let localDuration = null;
+
     try {
+      if (!asset) {
+        if (selectedFile.type && !selectedFile.type.startsWith("video/")) {
+          throw new Error("File đã chọn không phải video.");
+        }
+
+        try {
+          localDuration = await readVideoDuration(selectedFile);
+        } catch {
+          // Một số codec/trình duyệt không đọc được metadata trước upload.
+          // Cloudinary sẽ trả duration sau khi upload thành công, nên tiếp tục luồng.
+        }
+
+        if (localDuration != null && localDuration > 60) {
+          throw new Error("Video minh bạch tối đa 60 giây. Hãy chọn video ngắn hơn.");
+        }
+
+        asset = await uploadToCloudinary(selectedFile, {
+          resourceType: "video",
+          onProgress: setUploadProgress,
+        });
+        setUploadedAsset(asset);
+      }
+
+      const duration = Number(asset.duration ?? localDuration);
+      if (!Number.isFinite(duration) || duration <= 0) {
+        throw new Error("Không xác định được thời lượng video từ Cloudinary.");
+      }
+      if (duration > 60) {
+        throw new Error("Video minh bạch tối đa 60 giây.");
+      }
+
+      const fileSizeBytes = Number(asset.bytes ?? selectedFile?.size);
+      if (!Number.isFinite(fileSizeBytes) || fileSizeBytes <= 0) {
+        throw new Error("Không xác định được dung lượng video.");
+      }
+
       await uploadVideo(restaurant.id, {
-        type: form.type,
-        cloudinaryUrl: form.cloudinaryUrl,
-        cloudinaryPublicId: form.cloudinaryPublicId,
-        thumbnailUrl: form.thumbnailUrl || null,
-        durationSeconds: Number(form.durationSeconds),
-        fileSizeBytes: Number(form.fileSizeBytes),
+        type,
+        cloudinaryUrl: asset.secureUrl,
+        cloudinaryPublicId: asset.publicId,
+        thumbnailUrl: null,
+        durationSeconds: Math.max(1, Math.ceil(duration)),
+        fileSizeBytes,
       });
-      setForm(EMPTY_FORM);
+
+      setType(VIDEO_TYPES[0].value);
+      resetUploadState();
       setShowForm(false);
       reload();
       reloadDashboard(); // điểm minh bạch có thể đổi
     } catch (err) {
-      setError(err.response?.data?.message ?? "Không lưu được video. Kiểm tra lại URL/thời lượng (tối đa 60s).");
+      if (asset?.publicId && err.response) {
+        setError(
+          "File đã upload lên Cloudinary nhưng metadata chưa lưu được vào Bếp Mở. " +
+            "Bấm Đăng video lần nữa để thử lưu lại mà không upload lại file.",
+        );
+      } else {
+        setError(err.response?.data?.message ?? err.message ?? "Không đăng được video.");
+      }
     } finally {
       setBusy(false);
     }
@@ -88,9 +150,17 @@ export default function DashboardVideosPage() {
   return (
     <section className="dash-videos">
       <div className="dash-videos__note">
-        Chưa cấu hình Cloudinary unsigned upload preset, nên tạm thời nhập URL/publicId thủ công
-        sau khi tự upload lên Cloudinary. Khi có preset, chỗ này sẽ đổi thành widget upload trực tiếp.
+        Video được tải trực tiếp từ trình duyệt lên Cloudinary, sau đó Bếp Mở chỉ lưu URL và metadata.
+        Video minh bạch tối đa 60 giây.
       </div>
+
+      {!isCloudinaryConfigured() && (
+        <div className="dash-videos__config-warning">
+          Chưa cấu hình Cloudinary. Tạo unsigned upload preset rồi điền
+          <code> VITE_CLOUDINARY_CLOUD_NAME </code> và
+          <code> VITE_CLOUDINARY_UPLOAD_PRESET </code> trong file <code>.env</code>.
+        </div>
+      )}
 
       <div className="dash-videos__toolbar">
         <h2 className="dash-videos__title">Video khu vực vận hành ({videos.length}/4)</h2>
@@ -105,7 +175,7 @@ export default function DashboardVideosPage() {
         <form className="dash-videos__form" onSubmit={handleSubmit}>
           <label>
             <span>Loại video</span>
-            <select value={form.type} onChange={update("type")}>
+            <select value={type} onChange={(e) => setType(e.target.value)} disabled={busy}>
               {VIDEO_TYPES.map((t) => (
                 <option key={t.value} value={t.value}>
                   {t.label}
@@ -113,34 +183,45 @@ export default function DashboardVideosPage() {
               ))}
             </select>
           </label>
-          <label>
-            <span>Thời lượng (giây, tối đa 60)</span>
-            <input required type="number" min="1" max="60" value={form.durationSeconds} onChange={update("durationSeconds")} />
-          </label>
+
           <label className="dash-videos__form-full">
-            <span>Cloudinary URL</span>
-            <input required value={form.cloudinaryUrl} onChange={update("cloudinaryUrl")} placeholder="https://res.cloudinary.com/..." />
+            <span>Chọn video từ máy</span>
+            <input
+              ref={fileInputRef}
+              required={!uploadedAsset}
+              type="file"
+              accept="video/*"
+              onChange={handleFileChange}
+              disabled={busy}
+            />
           </label>
-          <label>
-            <span>Cloudinary public ID</span>
-            <input required value={form.cloudinaryPublicId} onChange={update("cloudinaryPublicId")} />
-          </label>
-          <label>
-            <span>Dung lượng file (bytes)</span>
-            <input required type="number" min="1" value={form.fileSizeBytes} onChange={update("fileSizeBytes")} />
-          </label>
-          <label className="dash-videos__form-full">
-            <span>Thumbnail URL (tuỳ chọn)</span>
-            <input value={form.thumbnailUrl} onChange={update("thumbnailUrl")} />
-          </label>
+
+          {selectedFile && (
+            <p className="dash-videos__file-info">
+              {selectedFile.name} · {formatBytes(selectedFile.size)}
+            </p>
+          )}
+
+          {uploadedAsset && (
+            <p className="dash-videos__uploaded-note">
+              File đã có trên Cloudinary. Nếu lần lưu metadata trước thất bại, bấm Đăng video để thử lại.
+            </p>
+          )}
+
+          {busy && uploadProgress > 0 && uploadProgress < 100 && (
+            <div className="dash-videos__progress">
+              <progress max="100" value={uploadProgress} />
+              <span>{uploadProgress}%</span>
+            </div>
+          )}
 
           <p className="dash-videos__form-hint">
             Đăng video mới cùng loại sẽ tự động thay video cũ (chỉ 1 video ACTIVE mỗi loại).
           </p>
 
           <div className="dash-videos__form-actions">
-            <button type="submit" disabled={busy}>
-              {busy ? "Đang lưu…" : "Đăng video"}
+            <button type="submit" disabled={busy || !isCloudinaryConfigured()}>
+              {busy ? (uploadProgress < 100 ? `Đang tải ${uploadProgress}%…` : "Đang lưu…") : "Đăng video"}
             </button>
           </div>
         </form>

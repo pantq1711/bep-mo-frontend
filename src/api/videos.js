@@ -8,7 +8,7 @@ export function listVideos(restaurantId) {
 }
 
 // payload: { type, cloudinaryUrl, cloudinaryPublicId, thumbnailUrl?, durationSeconds, fileSizeBytes }
-// Client phải tự upload lên Cloudinary trước (unsigned preset), backend chỉ ghi metadata.
+// Dashboard upload trực tiếp Cloudinary bằng unsigned preset trước, backend chỉ ghi metadata.
 export function uploadVideo(restaurantId, payload) {
   return api.post(`/restaurants/${restaurantId}/videos`, payload).then((r) => r.data);
 }

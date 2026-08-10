@@ -138,3 +138,42 @@
   background: var(--paper);
   cursor: pointer;
 }
+
+.dash-proofs__config-warning {
+  font-size: 12px;
+  color: var(--missing);
+  background: var(--paper-raised);
+  border: 1px solid var(--missing);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 16px;
+}
+
+.dash-proofs__config-warning code {
+  font-family: var(--font-mono);
+}
+
+.dash-proofs__file-info,
+.dash-proofs__uploaded-note,
+.dash-proofs__progress {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.dash-proofs__uploaded-note {
+  padding: 8px 10px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+
+.dash-proofs__progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dash-proofs__progress progress {
+  width: 100%;
+}
