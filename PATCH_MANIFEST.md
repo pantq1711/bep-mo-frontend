@@ -1,57 +1,42 @@
-# Bếp Mở — Frontend signed-media refactor patch
+# Bếp Mở — Frontend post-review hotfix v2
 
-## Baseline đã xác minh
+## Baseline
 
-- Archive: `bep-mo-frontend(4).rar`
-- Branch/HEAD trong archive: `main @ d63178a`
-- Archive có working-tree WIP từ trước, gồm preview video. Patch được tạo trực tiếp từ **archive baseline** để giữ nguyên WIP này.
-- Không commit, không push.
+Có 2 cách apply:
 
-## Thay đổi chính
+- `APPLY_FROM_SIGNED_MEDIA.patch`: dùng khi frontend **đã có signed-media refactor**.
+- `APPLY_FROM_ORIGINAL_RAR.patch`: cumulative patch dùng trên baseline `bep-mo-frontend(4).rar` đã upload trong chat.
 
-- Bỏ unsigned-upload configuration ở frontend; không còn `VITE_CLOUDINARY_CLOUD_NAME` / `VITE_CLOUDINARY_UPLOAD_PRESET` / secret.
-- Thêm `issueUploadSession()` gọi backend `POST /media/upload-sessions`.
-- Browser upload trực tiếp tới `uploadUrl` do backend cấp bằng `api_key + timestamp + signature + public_id + overwrite (+ signed preset nếu có)`.
-- Backend publish payload chỉ gửi `uploadSessionId + version + responseSignature` (`note` thêm cho proof).
-- Sau Cloudinary success nhưng backend/network/5xx lỗi, UI giữ session + response và chỉ retry finalization; không upload lại file. Các lỗi terminal 403/404/409/422 mới bỏ session.
-- Client UX check image 10 MiB; video 100 MiB và cố đọc duration <= 60 giây; backend/Cloudinary vẫn là enforcement thật.
-- RecentProof hiển thị media thật bằng `<img>` hoặc `<video controls>` ở dashboard và public profile.
-- Giữ phần video-preview WIP đã có sẵn trong archive.
+Không apply cả hai patch lên cùng một source.
+
+## File thay đổi
+
+1. `src/pages/RestaurantProfilePage.jsx`
+2. `src/pages/RestaurantProfilePage.css`
+
+## Fix — Public profile không fail toàn trang chỉ vì Transparency Score lỗi
+
+Trước sửa, `RestaurantProfilePage` dùng một `Promise.all()` trong đó `getTransparencyScore()` là critical promise. Score endpoint lỗi sẽ đưa cả page sang trạng thái `Không tải được hồ sơ quán này.`.
+
+Sau sửa:
+
+- restaurant, dishes, videos, ingredient sources và recent proofs vẫn là dữ liệu core;
+- riêng `getTransparencyScore(id)` có fallback `null`;
+- khi score unavailable, page vẫn render bình thường;
+- khu score hiển thị: `Điểm minh bạch tạm thời chưa khả dụng.`
+
+Không che lỗi của 5 API core còn lại.
 
 ## QA đã thực hiện
 
-- Static QA: không còn unsigned env/config path trong source runtime.
-- Static QA: `cloudinaryUrl/mediaUrl` còn lại chỉ là response/rendering fields, không còn là publish claims.
-- `git diff --check`: không có whitespace error trong task files.
-- `git apply --check`: được kiểm tra lại trên bản copy của chính archive baseline khi đóng gói.
-- `npm run lint`: **CHƯA CHẠY ĐƯỢC** — uploaded `node_modules` thiếu `@oxlint/binding-linux-x64-gnu` (archive chứa Windows native binding).
-- `npm run build`: **CHƯA CHẠY ĐƯỢC** — uploaded `node_modules` thiếu `@rolldown/binding-linux-x64-gnu`. Không có khẳng định lint/build pass.
+- Giữ nguyên CRLF của source frontend gốc; không tạo diff toàn file do line-ending conversion.
+- `git diff --check`: PASS.
+- `git apply --check APPLY_FROM_SIGNED_MEDIA.patch`: PASS.
+- Apply patch rồi so sánh output với work copy cuối: byte-for-byte PASS.
+- `git apply --check APPLY_FROM_ORIGINAL_RAR.patch`: PASS trên baseline RAR gốc.
 
-## Known limitations / chưa verify runtime
+## QA chưa thể thực hiện trong environment này
 
-- Chưa test browser E2E với Cloudinary credentials thật.
-- Chưa test refresh/retry bằng real network failure/Cloudinary Admin API failure; semantics đã được implement và static-review.
+Không chạy `npm run lint` / `npm run build` vì node_modules trong RAR trước đó là native dependency từ Windows và environment hiện không có Linux bindings tương ứng; Internet cũng không khả dụng để cài lại dependency.
 
-## File thêm/sửa (10)
-
-- `CLOUDINARY_SETUP.md`
-- `src/api/cloudinary.js`
-- `src/api/mediaUploads.js`
-- `src/api/recentProofs.js`
-- `src/api/videos.js`
-- `src/components/ProofEntry.css`
-- `src/components/ProofEntry.jsx`
-- `src/pages/dashboard/DashboardProofsPage.css`
-- `src/pages/dashboard/DashboardProofsPage.jsx`
-- `src/pages/dashboard/DashboardVideosPage.jsx`
-
-## Cách áp dụng
-
-Từ root của đúng source archive `bep-mo-frontend(4).rar` đã giải nén:
-
-```bash
-git apply --check APPLY.patch
-git apply APPLY.patch
-```
-
-Hoặc copy đè các file theo đúng đường dẫn trong ZIP.
+Không claim frontend lint/build pass.

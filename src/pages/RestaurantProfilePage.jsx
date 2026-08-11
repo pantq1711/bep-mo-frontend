@@ -28,7 +28,9 @@ export default function RestaurantProfilePage() {
       listVideos(id),
       listIngredientSources(id),
       listRecentProofs(id),
-      getTransparencyScore(id),
+      // Transparency Score is non-critical display data. A Redis/cache outage must not
+      // prevent the public restaurant profile, dishes, videos, sources and proofs from rendering.
+      getTransparencyScore(id).catch(() => null),
     ])
       .then(([restaurant, dishes, videos, sources, proofs, score]) => {
         setData({ restaurant, dishes, videos, sources, proofs, score });
@@ -54,7 +56,13 @@ export default function RestaurantProfilePage() {
           <p className="profile__address">{restaurant.address}</p>
           {restaurant.description && <p className="profile__desc">{restaurant.description}</p>}
         </div>
-        <TransparencyStamp score={score.score} maxScore={score.maxScore} />
+        {score ? (
+          <TransparencyStamp score={score.score} maxScore={score.maxScore} />
+        ) : (
+          <div className="profile__score-unavailable" role="status">
+            Điểm minh bạch tạm thời chưa khả dụng.
+          </div>
+        )}
       </header>
 
       <section className="profile__section">
