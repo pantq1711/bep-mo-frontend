@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import { uploadToCloudinary, isCloudinaryConfigured } from "../../api/cloudinary";
+import { issueUploadSession } from "../../api/mediaUploads";
+import { uploadToCloudinary } from "../../api/cloudinary";
 import { listRecentProofs, createRecentProof, deleteRecentProof } from "../../api/recentProofs";
-import { formatBytes } from "../../utils/media";
+import { formatBytes, readVideoDuration } from "../../utils/media";
 import "./DashboardProofsPage.css";
 
 const PROOF_TYPES = [
@@ -14,6 +15,8 @@ const PROOF_TYPES = [
 ];
 
 const EMPTY_FORM = { proofType: PROOF_TYPES[0].value, note: "" };
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 
 function expectedResourceType(proofType) {
   return proofType === "RECEIVING_VIDEO" ? "video" : "image";
@@ -26,7 +29,7 @@ export default function DashboardProofsPage() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [selectedFile, setSelectedFile] = useState(null);
-  const [uploadedAsset, setUploadedAsset] = useState(null);
+  const [pendingFinalize, setPendingFinalize] = useState(null);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -39,7 +42,7 @@ export default function DashboardProofsPage() {
 
   function resetUploadState() {
     setSelectedFile(null);
-    setUploadedAsset(null);
+    setPendingFinalize(null);
     setUploadProgress(0);
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
@@ -53,27 +56,26 @@ export default function DashboardProofsPage() {
   function handleFileChange(e) {
     const file = e.target.files?.[0] ?? null;
     setSelectedFile(file);
-    setUploadedAsset(null);
+    setPendingFinalize(null);
     setUploadProgress(0);
     setError(null);
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!selectedFile && !uploadedAsset) {
+    if (!selectedFile && !pendingFinalize) {
       setError("Chọn ảnh hoặc video bằng chứng trước khi đăng.");
       return;
     }
 
     setBusy(true);
     setError(null);
-
-    let asset = uploadedAsset;
+    let pending = pendingFinalize;
 
     try {
       const resourceType = expectedResourceType(form.proofType);
 
-      if (!asset) {
+      if (!pending) {
         const expectedMimePrefix = `${resourceType}/`;
         if (selectedFile.type && !selectedFile.type.startsWith(expectedMimePrefix)) {
           throw new Error(
@@ -83,25 +85,38 @@ export default function DashboardProofsPage() {
           );
         }
 
-        asset = await uploadToCloudinary(selectedFile, {
-          resourceType,
+        const maxBytes = resourceType === "video" ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
+        if (selectedFile.size > maxBytes) {
+          throw new Error(resourceType === "video" ? "Video tối đa 100 MiB." : "Ảnh tối đa 10 MiB.");
+        }
+
+        if (resourceType === "video") {
+          try {
+            const localDuration = await readVideoDuration(selectedFile);
+            if (localDuration > 60) {
+              throw new Error("Video nhận hàng tối đa 60 giây.");
+            }
+          } catch (durationError) {
+            if (durationError.message?.includes("tối đa 60 giây")) throw durationError;
+          }
+        }
+
+        const session = await issueUploadSession({
+          restaurantId: restaurant.id,
+          purpose: "RECENT_PROOF",
+          recentProofType: form.proofType,
+        });
+        const asset = await uploadToCloudinary(selectedFile, session, {
           onProgress: setUploadProgress,
         });
-        setUploadedAsset(asset);
-      }
-
-      if (asset.resourceType && asset.resourceType !== resourceType) {
-        throw new Error(
-          resourceType === "video"
-            ? "Cloudinary không nhận file này là video."
-            : "Cloudinary không nhận file này là ảnh.",
-        );
+        pending = { session, asset };
+        setPendingFinalize(pending);
       }
 
       await createRecentProof(restaurant.id, {
-        proofType: form.proofType,
-        mediaUrl: asset.secureUrl,
-        cloudinaryPublicId: asset.publicId,
+        uploadSessionId: pending.session.uploadSessionId,
+        version: pending.asset.version,
+        responseSignature: pending.asset.responseSignature,
         note: form.note || null,
       });
 
@@ -109,12 +124,22 @@ export default function DashboardProofsPage() {
       resetUploadState();
       setShowForm(false);
       reload();
-      reloadDashboard(); // Freshness score có thể đổi
+      reloadDashboard();
     } catch (err) {
-      if (asset?.publicId && err.response) {
+      const backendStatus = err.response?.status;
+      const terminalSessionError = pending && [403, 404, 409, 422].includes(backendStatus);
+
+      if (terminalSessionError) {
+        setPendingFinalize(null);
+        setUploadProgress(0);
         setError(
-          "File đã upload lên Cloudinary nhưng metadata chưa lưu được vào Bếp Mở. " +
-            "Bấm Đăng lần nữa để thử lưu lại mà không upload lại file.",
+          err.response?.data?.message ??
+            "Upload session không còn dùng được. Giữ nguyên file đã chọn và bấm Đăng để tạo session mới/upload lại.",
+        );
+      } else if (pending?.asset?.responseSignature) {
+        setError(
+          "File đã upload lên Cloudinary nhưng bước xác minh/publish backend chưa hoàn tất. " +
+            "Bấm Đăng lần nữa để chỉ retry finalization, không upload lại file.",
         );
       } else {
         setError(err.response?.data?.message ?? err.message ?? "Không lưu được bằng chứng.");
@@ -142,17 +167,9 @@ export default function DashboardProofsPage() {
   return (
     <section className="dash-proofs">
       <div className="dash-proofs__note">
-        Chỉ hiện 3 bằng chứng gần nhất. File được tải trực tiếp lên Cloudinary; backend tự suy loại media
-        từ loại bằng chứng.
+        Chỉ hiện 3 bằng chứng gần nhất. File upload trực tiếp lên Cloudinary bằng signed session;
+        backend tự bind loại proof/media và xác minh metadata trước khi publish.
       </div>
-
-      {!isCloudinaryConfigured() && (
-        <div className="dash-proofs__config-warning">
-          Chưa cấu hình Cloudinary. Tạo unsigned upload preset rồi điền
-          <code> VITE_CLOUDINARY_CLOUD_NAME </code> và
-          <code> VITE_CLOUDINARY_UPLOAD_PRESET </code> trong file <code>.env</code>.
-        </div>
-      )}
 
       <div className="dash-proofs__toolbar">
         <h2 className="dash-proofs__title">Bằng chứng gần đây</h2>
@@ -180,7 +197,7 @@ export default function DashboardProofsPage() {
             <span>{resourceType === "video" ? "Chọn video nhận hàng" : "Chọn ảnh bằng chứng"}</span>
             <input
               ref={fileInputRef}
-              required={!uploadedAsset}
+              required={!pendingFinalize}
               type="file"
               accept={resourceType === "video" ? "video/*" : "image/*"}
               onChange={handleFileChange}
@@ -194,9 +211,9 @@ export default function DashboardProofsPage() {
             </p>
           )}
 
-          {uploadedAsset && (
+          {pendingFinalize && (
             <p className="dash-proofs__uploaded-note">
-              File đã có trên Cloudinary. Nếu lần lưu metadata trước thất bại, bấm Đăng để thử lại.
+              File đã có trên Cloudinary. Lần bấm tiếp theo chỉ retry xác minh/publish backend.
             </p>
           )}
 
@@ -219,8 +236,8 @@ export default function DashboardProofsPage() {
           </label>
 
           <div className="dash-proofs__form-actions">
-            <button type="submit" disabled={busy || !isCloudinaryConfigured()}>
-              {busy ? (uploadProgress < 100 ? `Đang tải ${uploadProgress}%…` : "Đang lưu…") : "Đăng"}
+            <button type="submit" disabled={busy}>
+              {busy ? (uploadProgress < 100 ? `Đang tải ${uploadProgress}%…` : "Đang xác minh…") : "Đăng"}
             </button>
           </div>
         </form>
@@ -232,7 +249,14 @@ export default function DashboardProofsPage() {
         <div className="dash-proofs__list">
           {proofs.map((p) => (
             <div key={p.id} className="dash-proofs__row">
-              <div>
+              <div className="dash-proofs__row-media">
+                {p.mediaKind === "VIDEO" ? (
+                  <video src={p.mediaUrl} controls preload="metadata" playsInline />
+                ) : (
+                  <img src={p.mediaUrl} alt={PROOF_TYPES.find((t) => t.value === p.proofType)?.label ?? "Bằng chứng"} />
+                )}
+              </div>
+              <div className="dash-proofs__row-content">
                 <span className="dash-proofs__row-type">
                   {PROOF_TYPES.find((t) => t.value === p.proofType)?.label ?? p.proofType}
                 </span>
@@ -240,6 +264,7 @@ export default function DashboardProofsPage() {
                   {new Date(p.uploadedAt).toLocaleDateString("vi-VN")}
                 </span>
                 {p.note && <span className="dash-proofs__row-note">{p.note}</span>}
+                <a href={p.mediaUrl} target="_blank" rel="noreferrer">Mở media riêng ↗</a>
               </div>
               <button onClick={() => handleDelete(p)}>Xoá</button>
             </div>

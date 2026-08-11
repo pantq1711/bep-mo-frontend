@@ -13,14 +13,28 @@ function formatDate(iso) {
 }
 
 export default function ProofEntry({ index, proof }) {
+  const label = PROOF_LABELS[proof.proofType] ?? proof.proofType;
+
   return (
-    <div className="proof-entry">
+    <article className="proof-entry">
       <span className="proof-entry__index">{String(index).padStart(2, "0")}</span>
       <div className="proof-entry__body">
-        <span className="proof-entry__type">{PROOF_LABELS[proof.proofType] ?? proof.proofType}</span>
+        <div className="proof-entry__media">
+          {proof.mediaKind === "VIDEO" ? (
+            <video src={proof.mediaUrl} controls preload="metadata" playsInline>
+              Trình duyệt của bạn không hỗ trợ phát video HTML5.
+            </video>
+          ) : (
+            <img src={proof.mediaUrl} alt={label} loading="lazy" />
+          )}
+        </div>
+        <span className="proof-entry__type">{label}</span>
         {proof.note && <p className="proof-entry__note">{proof.note}</p>}
+        <a className="proof-entry__external" href={proof.mediaUrl} target="_blank" rel="noreferrer">
+          Mở media riêng ↗
+        </a>
       </div>
       <span className="proof-entry__date">{formatDate(proof.uploadedAt)}</span>
-    </div>
+    </article>
   );
 }

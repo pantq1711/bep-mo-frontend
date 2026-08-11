@@ -1,55 +1,55 @@
-# Cloudinary setup cho Bếp Mở frontend
+# Cloudinary signed upload cho Bếp Mở
 
-Frontend upload file trực tiếp lên Cloudinary bằng **unsigned upload preset**. Backend không giữ
-Cloudinary API secret và chỉ lưu `secure_url`, `public_id` cùng metadata sau khi upload thành công.
+Bếp Mở dùng **capability-based signed upload**: backend cấp một upload session ngắn hạn đã bind với
+owner, restaurant và mục đích nghiệp vụ; browser upload file trực tiếp lên Cloudinary; sau đó backend
+xác minh chữ ký phản hồi và lấy metadata gốc bằng Cloudinary Admin API trước khi publish record.
+Spring Boot không stream file media.
 
-## 1. Tạo unsigned upload preset
+## 1. Cấu hình backend
 
-Trong Cloudinary Console, vào phần **Upload presets** và tạo một preset mới:
+Không đặt Cloudinary API secret ở frontend. Cấu hình các biến môi trường backend:
 
-- Signing mode: **Unsigned**.
-- Tên gợi ý: `bep_mo_unsigned`.
-- Folder/asset folder gợi ý: `bep-mo`.
-- Chỉ cho phép các định dạng cần cho demo, ví dụ ảnh `jpg,jpeg,png,webp` và video `mp4,webm,mov`.
-- Đặt giới hạn dung lượng file phù hợp với tài khoản/demo để giảm nguy cơ lạm dụng preset public.
-- Không cho client tự chỉ định `public_id` nếu không cần.
-
-Preset unsigned có thể bị nhìn thấy trong bundle frontend, vì vậy các giới hạn định dạng/dung lượng
-nên được cấu hình ngay trên preset.
-
-## 2. Cấu hình frontend
-
-Copy file mẫu:
-
-```bash
-cp .env.example .env
+```env
+CLOUDINARY_CLOUD_NAME=<cloud-name>
+CLOUDINARY_API_KEY=<api-key>
+CLOUDINARY_API_SECRET=<api-secret>
+MEDIA_UPLOAD_SESSION_TTL_SECONDS=600
 ```
 
-Sau đó điền:
+`CLOUDINARY_UPLOAD_PRESET` là tùy chọn. Nếu dùng, preset phải ở **Signed** mode. Nên cấu hình allowlist
+format/file-size phù hợp ngay tại Cloudinary để reject sớm, trong khi backend vẫn là lớp kiểm tra cuối:
+
+- ảnh: tối đa 10 MiB; `jpg,jpeg,png,webp`;
+- video: tối đa 100 MiB; `mp4,webm,mov`; duration tối đa 60 giây.
+
+## 2. Frontend
+
+Frontend chỉ cần API base URL:
 
 ```env
 VITE_API_BASE_URL=http://localhost:8080/api/v1
-VITE_CLOUDINARY_CLOUD_NAME=<cloud-name-cua-ban>
-VITE_CLOUDINARY_UPLOAD_PRESET=bep_mo_unsigned
 ```
 
-**Không đưa `api_secret` vào `.env` của frontend.** Luồng unsigned này không cần API key/API secret.
+Không còn `VITE_CLOUDINARY_CLOUD_NAME`, `VITE_CLOUDINARY_UPLOAD_PRESET`, và tuyệt đối không có API secret.
+Thông tin cần cho upload (`uploadUrl`, `apiKey`, `timestamp`, `signature`, `publicId`) đến từ upload session.
 
-## 3. Kiểm tra nhanh
+## 3. Luồng runtime
 
-```bash
-npm install
-npm run dev
-```
+1. Frontend gọi `POST /api/v1/media/upload-sessions`.
+2. Backend xác thực owner/restaurant, bind purpose/type, sinh `publicId`, lưu session `ISSUED` và ký params.
+3. Browser POST file trực tiếp tới `uploadUrl` Cloudinary.
+4. Frontend giữ `uploadSessionId + version + responseSignature` từ phản hồi Cloudinary.
+5. Frontend finalize bằng endpoint nghiệp vụ hiện có:
+   - `POST /api/v1/restaurants/{id}/videos`, hoặc
+   - `POST /api/v1/restaurants/{id}/recent-proofs`.
+6. Backend verify response signature, gọi Admin API lấy metadata gốc và validate policy **trước transaction**.
+7. Transaction ngắn lock/recheck session, tạo resource, chuyển `VALIDATED -> CONSUMED`, rồi commit.
 
-- Dashboard > Video minh bạch: chọn video <= 60 giây và bấm **Đăng video**.
-- Dashboard > Bằng chứng gần đây: chọn loại proof; UI tự giới hạn file picker thành ảnh hoặc video
-  tương ứng, upload Cloudinary rồi mới POST metadata về backend.
-- Nếu Cloudinary upload xong nhưng backend lưu metadata thất bại, form giữ lại metadata asset để
-  bấm **Đăng** lần nữa mà không upload trùng file.
+Nếu Cloudinary đã upload thành công nhưng Admin API/backend tạm lỗi, UI giữ session + response và lần bấm
+lại chỉ retry finalization. Nếu request đầu đã commit nhưng HTTP response bị mất, retry cùng session trả
+record cũ nhờ `media_upload_session_id` unique, không gọi Admin API lần nữa.
 
 ## Known limitation của MVP
 
-Nếu file đã upload lên Cloudinary nhưng metadata cuối cùng không bao giờ lưu được vào backend, asset
-có thể trở thành orphan file trên Cloudinary. Việc cleanup/destroy asset cần request có xác thực và
-không được thực hiện bằng API secret trong browser.
+Asset đã upload nhưng session bị bỏ dở/reject/expire có thể trở thành orphan trên Cloudinary. Webhook và
+orphan reconciliation/cleanup không nằm trên critical path demo và là hướng mở rộng sau.

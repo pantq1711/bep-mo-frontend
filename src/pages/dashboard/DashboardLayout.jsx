@@ -18,24 +18,33 @@ export default function DashboardLayout() {
   const [score, setScore] = useState(null);
   const [status, setStatus] = useState("loading"); // loading | ready | needsCreate | error
 
-  const reload = useCallback(() => {
+  const reload = useCallback(async () => {
     setStatus("loading");
-    getMyRestaurant()
-      .then((r) => {
-        setRestaurant(r);
-        return getTransparencyScore(r.id);
-      })
-      .then((s) => {
-        setScore(s);
-        setStatus("ready");
-      })
-      .catch((err) => {
-        if (err.response?.status === 404) {
-          setStatus("needsCreate");
-        } else {
-          setStatus("error");
-        }
-      });
+
+    let currentRestaurant;
+    try {
+      currentRestaurant = await getMyRestaurant();
+    } catch (err) {
+      if (err.response?.status === 404) {
+        setRestaurant(null);
+        setScore(null);
+        setStatus("needsCreate");
+      } else {
+        setStatus("error");
+      }
+      return;
+    }
+
+    setRestaurant(currentRestaurant);
+
+    try {
+      const currentScore = await getTransparencyScore(currentRestaurant.id);
+      setScore(currentScore);
+      setStatus("ready");
+    } catch {
+      setScore(null);
+      setStatus("error");
+    }
   }, []);
 
   useEffect(() => {

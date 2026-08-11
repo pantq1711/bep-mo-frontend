@@ -181,3 +181,63 @@
 .dash-videos__progress progress {
   width: 100%;
 }
+
+.dash-videos__row-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.dash-videos__preview {
+  width: 220px;
+  max-width: 38vw;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+}
+
+.dash-videos__row-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.dash-videos__row-meta .dash-videos__row-type {
+  margin-right: 0;
+}
+
+.dash-videos__row-meta a {
+  color: var(--ink-soft);
+  font-size: 11px;
+  text-decoration: none;
+}
+
+.dash-videos__row-meta a:hover {
+  color: var(--turmeric-deep);
+  text-decoration: underline;
+}
+
+@media (max-width: 720px) {
+  .dash-videos__row {
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .dash-videos__row-main {
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+  }
+
+  .dash-videos__preview {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .dash-videos__row-actions {
+    flex-direction: column;
+  }
+}

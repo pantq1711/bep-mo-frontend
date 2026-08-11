@@ -1,40 +1,35 @@
-const CLOUD_NAME = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME?.trim();
-const UPLOAD_PRESET = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET?.trim();
-
-export function isCloudinaryConfigured() {
-  return Boolean(CLOUD_NAME && UPLOAD_PRESET);
-}
-
-export function cloudinaryConfigMessage() {
-  return "Thiếu VITE_CLOUDINARY_CLOUD_NAME hoặc VITE_CLOUDINARY_UPLOAD_PRESET trong file .env.";
-}
-
 /**
- * Upload trực tiếp từ browser lên Cloudinary bằng unsigned upload preset.
- * Không dùng API secret ở frontend. Backend Bếp Mở chỉ nhận metadata sau khi upload xong.
+ * Direct browser upload using a backend-issued signed capability.
+ * The frontend never receives the Cloudinary API secret.
  */
-export function uploadToCloudinary(file, { resourceType = "auto", onProgress } = {}) {
+export function uploadToCloudinary(file, uploadSession, { onProgress } = {}) {
   if (!file) {
     return Promise.reject(new Error("Chưa chọn file để upload."));
   }
-
-  if (!isCloudinaryConfigured()) {
-    return Promise.reject(new Error(cloudinaryConfigMessage()));
-  }
-
-  if (!["auto", "image", "video"].includes(resourceType)) {
-    return Promise.reject(new Error("Cloudinary resource type không hợp lệ."));
+  if (
+    !uploadSession?.uploadUrl ||
+    !uploadSession?.apiKey ||
+    !uploadSession?.signature ||
+    !uploadSession?.timestamp ||
+    !uploadSession?.publicId
+  ) {
+    return Promise.reject(new Error("Upload session không hợp lệ hoặc thiếu chữ ký Cloudinary."));
   }
 
   const formData = new FormData();
   formData.append("file", file);
-  formData.append("upload_preset", UPLOAD_PRESET);
-
-  const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(CLOUD_NAME)}/${resourceType}/upload`;
+  formData.append("api_key", uploadSession.apiKey);
+  formData.append("timestamp", String(uploadSession.timestamp));
+  formData.append("signature", uploadSession.signature);
+  formData.append("public_id", uploadSession.publicId);
+  formData.append("overwrite", String(Boolean(uploadSession.overwrite)));
+  if (uploadSession.uploadPreset) {
+    formData.append("upload_preset", uploadSession.uploadPreset);
+  }
 
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", endpoint);
+    xhr.open("POST", uploadSession.uploadUrl);
 
     xhr.upload.addEventListener("progress", (event) => {
       if (!event.lengthComputable || typeof onProgress !== "function") return;
@@ -55,17 +50,27 @@ export function uploadToCloudinary(file, { resourceType = "auto", onProgress } =
         return;
       }
 
-      if (!body?.secure_url || !body?.public_id) {
-        reject(new Error("Cloudinary không trả đủ secure_url/public_id."));
+      if (!body?.public_id || !body?.version || !body?.signature) {
+        reject(new Error("Cloudinary không trả đủ public_id/version/signature để finalize."));
+        return;
+      }
+      if (body.public_id !== uploadSession.publicId) {
+        reject(new Error("Cloudinary public_id không khớp upload session."));
+        return;
+      }
+      if (body.resource_type && body.resource_type !== uploadSession.resourceType) {
+        reject(new Error("Cloudinary resource_type không khớp upload session."));
         return;
       }
 
       if (typeof onProgress === "function") onProgress(100);
 
       resolve({
-        secureUrl: body.secure_url,
         publicId: body.public_id,
+        version: Number(body.version),
+        responseSignature: body.signature,
         resourceType: body.resource_type,
+        secureUrl: body.secure_url,
         bytes: body.bytes,
         duration: body.duration,
         format: body.format,
