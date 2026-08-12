@@ -39,6 +39,17 @@
   color: var(--ink);
 }
 
+.dash__score-unavailable {
+  max-width: 180px;
+  padding: 10px 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+}
+
 .dash__tabs {
   display: flex;
   gap: 4px;

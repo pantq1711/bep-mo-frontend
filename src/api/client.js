@@ -13,11 +13,12 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Hàng đợi các request bị 401 trong lúc đang refresh — tránh bắn nhiều request
-// refresh song song khi nhiều API call cùng lúc đều gặp access token hết hạn.
+// Một refresh flight dùng chung cho cả app bootstrap (AuthProvider) và interceptor.
+// Điều này đặc biệt quan trọng vì React StrictMode có thể chạy effect bootstrap hai
+// lần trong dev; refresh-token rotation sẽ coi request thứ hai dùng token cũ là reuse.
 let refreshPromise = null;
 
-async function refreshAccessToken() {
+async function performRefresh() {
   const refreshToken = getRefreshToken();
   if (!refreshToken) throw new Error("No refresh token");
 
@@ -25,7 +26,16 @@ async function refreshAccessToken() {
   const { data } = await axios.post(`${BASE_URL}/auth/refresh`, { refreshToken });
   setAccessToken(data.accessToken);
   setRefreshToken(data.refreshToken); // rotation — refresh token cũ đã bị revoke ở backend
-  return data.accessToken;
+  return data;
+}
+
+export function refreshSession() {
+  if (!refreshPromise) {
+    refreshPromise = performRefresh().finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
 }
 
 api.interceptors.response.use(
@@ -42,13 +52,8 @@ api.interceptors.response.use(
     ) {
       original._retry = true;
       try {
-        if (!refreshPromise) {
-          refreshPromise = refreshAccessToken().finally(() => {
-            refreshPromise = null;
-          });
-        }
-        const newAccessToken = await refreshPromise;
-        original.headers.Authorization = `Bearer ${newAccessToken}`;
+        const data = await refreshSession();
+        original.headers.Authorization = `Bearer ${data.accessToken}`;
         return api(original);
       } catch {
         clearTokens();

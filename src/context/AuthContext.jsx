@@ -19,9 +19,12 @@ export function AuthProvider({ children }) {
     }
 
     authApi
-      .refresh(existingRefreshToken)
+      .refresh()
       .then((data) => applyAuthResponse(data))
-      .catch(() => clearTokens())
+      .catch(() => {
+        clearTokens();
+        setUser(null);
+      })
       .finally(() => setInitializing(false));
   }, []);
 

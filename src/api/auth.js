@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, refreshSession } from "./client";
 
 const AUTH_REQUEST_CONFIG = { skipAuthRefresh: true };
 
@@ -10,8 +10,8 @@ export function login(email, password) {
   return api.post("/auth/login", { email, password }, AUTH_REQUEST_CONFIG).then((r) => r.data);
 }
 
-export function refresh(refreshToken) {
-  return api.post("/auth/refresh", { refreshToken }, AUTH_REQUEST_CONFIG).then((r) => r.data);
+export function refresh() {
+  return refreshSession();
 }
 
 export function logout(refreshToken) {

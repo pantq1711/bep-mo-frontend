@@ -40,11 +40,10 @@ export default function DashboardLayout() {
     try {
       const currentScore = await getTransparencyScore(currentRestaurant.id);
       setScore(currentScore);
-      setStatus("ready");
     } catch {
       setScore(null);
-      setStatus("error");
     }
+    setStatus("ready");
   }, []);
 
   useEffect(() => {
@@ -80,7 +79,13 @@ export default function DashboardLayout() {
           <p className="dash__eyebrow">Bảng quản lý quán</p>
           <h1 className="dash__name">{restaurant.name}</h1>
         </div>
-        <TransparencyStamp score={score.score} maxScore={score.maxScore} />
+        {score ? (
+          <TransparencyStamp score={score.score} maxScore={score.maxScore} />
+        ) : (
+          <div className="dash__score-unavailable" role="status">
+            Điểm minh bạch tạm thời chưa khả dụng.
+          </div>
+        )}
       </header>
 
       <nav className="dash__tabs">

@@ -41,10 +41,14 @@ export default function DashboardOverviewPage() {
   return (
     <section className="dash-overview">
       <div className="dash-overview__score-note">
-        <p>
-          Điểm minh bạch hiện tại: <strong>{score.score}/{score.maxScore}</strong> — tính theo mức độ bạn
-          công khai video khu vực, nguồn nguyên liệu và bằng chứng gần đây, không phải chứng nhận VSATTP.
-        </p>
+        {score ? (
+          <p>
+            Điểm minh bạch hiện tại: <strong>{score.score}/{score.maxScore}</strong> — tính theo mức độ bạn
+            công khai video khu vực, nguồn nguyên liệu và bằng chứng gần đây, không phải chứng nhận VSATTP.
+          </p>
+        ) : (
+          <p role="status">Điểm minh bạch tạm thời chưa khả dụng. Bạn vẫn có thể quản lý dữ liệu quán.</p>
+        )}
       </div>
 
       <form onSubmit={handleSubmit} className="dash-overview__form">
