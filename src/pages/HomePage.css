@@ -165,6 +165,20 @@
   color: var(--missing);
 }
 
+.home__status--error p {
+  margin: 0;
+}
+
+.home__retry {
+  margin-top: 12px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
+  color: var(--ink);
+  cursor: pointer;
+}
+
 .home__empty-state {
   text-align: center;
   color: var(--ink-soft);

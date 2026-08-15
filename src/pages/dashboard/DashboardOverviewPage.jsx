@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { updateRestaurant } from "../../api/restaurants";
+import { getApiErrorMessage } from "../../api/errors";
 import "./DashboardOverviewPage.css";
 
 export default function DashboardOverviewPage() {
@@ -26,13 +27,13 @@ export default function DashboardOverviewPage() {
       await updateRestaurant(restaurant.id, {
         name: form.name,
         address: form.address,
-        category: form.category || null,
-        description: form.description || null,
+        category: form.category,
+        description: form.description,
       });
       reload();
       setMessage({ type: "ok", text: "Đã lưu." });
     } catch (err) {
-      setMessage({ type: "error", text: err.response?.data?.message ?? "Không lưu được, thử lại." });
+      setMessage({ type: "error", text: getApiErrorMessage(err, "Không lưu được, thử lại.") });
     } finally {
       setSaving(false);
     }
@@ -64,7 +65,7 @@ export default function DashboardOverviewPage() {
 
         <label className="dash-overview__field">
           <span>Loại hình</span>
-          <input value={form.category} onChange={update("category")} />
+          <input maxLength={80} value={form.category} onChange={update("category")} />
         </label>
 
         <label className="dash-overview__field">

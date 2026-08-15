@@ -7,6 +7,7 @@ import {
   setDishAvailability,
   deleteDish,
 } from "../../api/dishes";
+import { getApiErrorMessage } from "../../api/errors";
 import "./DashboardDishesPage.css";
 
 const EMPTY_FORM = { name: "", description: "", price: "", category: "" };
@@ -53,9 +54,9 @@ export default function DashboardDishesPage() {
     setError(null);
     const payload = {
       name: form.name,
-      description: form.description || null,
+      description: editingId ? form.description : form.description || null,
       price: Number(form.price),
-      category: form.category || null,
+      category: editingId ? form.category : form.category || null,
     };
     try {
       if (editingId) {
@@ -66,7 +67,7 @@ export default function DashboardDishesPage() {
       setShowForm(false);
       reload();
     } catch (err) {
-      setError(err.response?.data?.message ?? "Không lưu được món ăn.");
+      setError(getApiErrorMessage(err, "Không lưu được món ăn."));
     } finally {
       setBusy(false);
     }
@@ -116,7 +117,7 @@ export default function DashboardDishesPage() {
           </label>
           <label>
             <span>Danh mục</span>
-            <input value={form.category} onChange={update("category")} placeholder="Vd: Món chính" />
+            <input maxLength={80} value={form.category} onChange={update("category")} placeholder="Vd: Món chính" />
           </label>
           <label className="dash-dishes__form-full">
             <span>Mô tả</span>

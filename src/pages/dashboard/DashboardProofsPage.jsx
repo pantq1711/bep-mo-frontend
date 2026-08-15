@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { issueUploadSession } from "../../api/mediaUploads";
+import { getApiErrorMessage, getHttpStatus, getMediaFinalizeErrorMessage } from "../../api/errors";
 import { uploadToCloudinary } from "../../api/cloudinary";
 import { listRecentProofs, createRecentProof, deleteRecentProof } from "../../api/recentProofs";
 import { formatBytes, readVideoDuration } from "../../utils/media";
@@ -126,23 +127,22 @@ export default function DashboardProofsPage() {
       reload();
       reloadDashboard();
     } catch (err) {
-      const backendStatus = err.response?.status;
+      const backendStatus = getHttpStatus(err);
       const terminalSessionError = pending && [403, 404, 409, 422].includes(backendStatus);
 
       if (terminalSessionError) {
         setPendingFinalize(null);
         setUploadProgress(0);
         setError(
-          err.response?.data?.message ??
+          getApiErrorMessage(
+            err,
             "Upload session không còn dùng được. Giữ nguyên file đã chọn và bấm Đăng để tạo session mới/upload lại.",
+          ),
         );
       } else if (pending?.asset?.responseSignature) {
-        setError(
-          "File đã upload lên Cloudinary nhưng bước xác minh/publish backend chưa hoàn tất. " +
-            "Bấm Đăng lần nữa để chỉ retry finalization, không upload lại file.",
-        );
+        setError(getMediaFinalizeErrorMessage(err, "Bấm Đăng lần nữa"));
       } else {
-        setError(err.response?.data?.message ?? err.message ?? "Không lưu được bằng chứng.");
+        setError(getApiErrorMessage(err, "Không lưu được bằng chứng."));
       }
     } finally {
       setBusy(false);

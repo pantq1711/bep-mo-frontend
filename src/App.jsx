@@ -13,13 +13,21 @@ import DashboardDishesPage from "./pages/dashboard/DashboardDishesPage";
 import DashboardVideosPage from "./pages/dashboard/DashboardVideosPage";
 import DashboardIngredientSourcesPage from "./pages/dashboard/DashboardIngredientSourcesPage";
 import DashboardProofsPage from "./pages/dashboard/DashboardProofsPage";
+import AdminPage from "./pages/admin/AdminPage";
 
 export default function App() {
   const { initializing } = useAuth();
 
   // Đang thử silent-refresh bằng refresh token trong localStorage — tránh nháy
   // giao diện "chưa đăng nhập" rồi lại đổi sang "đã đăng nhập" ngay sau đó.
-  if (initializing) return null;
+  if (initializing) {
+    return (
+      <main className="app__initializing" role="status" aria-live="polite">
+        <span className="app__loading-dot" aria-hidden="true" />
+        Đang tải Bếp Mở…
+      </main>
+    );
+  }
 
   return (
     <>
@@ -29,6 +37,14 @@ export default function App() {
         <Route path="/restaurants/:id" element={<RestaurantProfilePage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute requiredRole="ADMIN">
+              <AdminPage />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Owner dashboard — mọi route con đều yêu cầu đã đăng nhập.
             DashboardLayout tự xử lý riêng "/dashboard/new" (bỏ qua shell/tab nav)

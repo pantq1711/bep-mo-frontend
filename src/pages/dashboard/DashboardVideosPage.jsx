@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { issueUploadSession } from "../../api/mediaUploads";
+import { getApiErrorMessage, getHttpStatus, getMediaFinalizeErrorMessage } from "../../api/errors";
 import { uploadToCloudinary } from "../../api/cloudinary";
 import { listVideos, uploadVideo, hideVideo, deleteVideo } from "../../api/videos";
 import { formatBytes, readVideoDuration } from "../../utils/media";
@@ -110,23 +111,22 @@ export default function DashboardVideosPage() {
       reload();
       reloadDashboard();
     } catch (err) {
-      const backendStatus = err.response?.status;
+      const backendStatus = getHttpStatus(err);
       const terminalSessionError = pending && [403, 404, 409, 422].includes(backendStatus);
 
       if (terminalSessionError) {
         setPendingFinalize(null);
         setUploadProgress(0);
         setError(
-          err.response?.data?.message ??
+          getApiErrorMessage(
+            err,
             "Upload session không còn dùng được. Giữ nguyên file đã chọn và bấm Đăng video để tạo session mới/upload lại.",
+          ),
         );
       } else if (pending?.asset?.responseSignature) {
-        setError(
-          "File đã upload lên Cloudinary nhưng bước xác minh/publish backend chưa hoàn tất. " +
-            "Bấm Đăng video lần nữa để chỉ retry finalization, không upload lại file.",
-        );
+        setError(getMediaFinalizeErrorMessage(err, "Bấm Đăng video lần nữa"));
       } else {
-        setError(err.response?.data?.message ?? err.message ?? "Không đăng được video.");
+        setError(getApiErrorMessage(err, "Không đăng được video."));
       }
     } finally {
       setBusy(false);

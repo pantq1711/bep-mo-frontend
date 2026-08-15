@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { NavLink, Navigate, Outlet, useLocation } from "react-router-dom";
+import { Link, NavLink, Navigate, Outlet, useLocation } from "react-router-dom";
 import { getMyRestaurant, getTransparencyScore } from "../../api/restaurants";
 import TransparencyStamp from "../../components/TransparencyStamp";
 import "./DashboardLayout.css";
@@ -66,9 +66,12 @@ export default function DashboardLayout() {
 
   if (status === "error") {
     return (
-      <p className="dash__status dash__status--error">
-        Không tải được dữ liệu quán. Kiểm tra lại backend có đang chạy không rồi thử lại.
-      </p>
+      <div className="dash__status dash__status--error" role="alert">
+        <p>Không tải được dữ liệu quán. Vui lòng thử lại.</p>
+        <button type="button" className="dash__retry" onClick={reload}>
+          Thử lại
+        </button>
+      </div>
     );
   }
 
@@ -79,13 +82,18 @@ export default function DashboardLayout() {
           <p className="dash__eyebrow">Bảng quản lý quán</p>
           <h1 className="dash__name">{restaurant.name}</h1>
         </div>
-        {score ? (
-          <TransparencyStamp score={score.score} maxScore={score.maxScore} />
-        ) : (
-          <div className="dash__score-unavailable" role="status">
-            Điểm minh bạch tạm thời chưa khả dụng.
-          </div>
-        )}
+        <div className="dash__header-actions">
+          <Link className="dash__public-link" to={`/restaurants/${restaurant.id}`}>
+            Xem hồ sơ công khai ↗
+          </Link>
+          {score ? (
+            <TransparencyStamp score={score.score} maxScore={score.maxScore} />
+          ) : (
+            <div className="dash__score-unavailable" role="status">
+              Điểm minh bạch tạm thời chưa khả dụng.
+            </div>
+          )}
+        </div>
       </header>
 
       <nav className="dash__tabs">

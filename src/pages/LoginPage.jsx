@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { getApiErrorMessage } from "../api/errors";
 import "./AuthForm.css";
 
 export default function LoginPage() {
@@ -16,10 +17,10 @@ export default function LoginPage() {
     setError(null);
     setSubmitting(true);
     try {
-      await login(email, password);
-      navigate("/");
+      const loggedInUser = await login(email, password);
+      navigate(loggedInUser?.role === "ADMIN" ? "/admin" : "/");
     } catch (err) {
-      setError(err.response?.data?.message ?? "Email hoặc mật khẩu không đúng.");
+      setError(getApiErrorMessage(err, "Email hoặc mật khẩu không đúng."));
     } finally {
       setSubmitting(false);
     }
@@ -28,12 +29,12 @@ export default function LoginPage() {
   return (
     <div className="auth-form">
       <h1 className="auth-form__title">Đăng nhập</h1>
-      <p className="auth-form__sub">Dành cho chủ quán quản lý hồ sơ.</p>
+      <p className="auth-form__sub">Dành cho chủ quán và quản trị viên.</p>
 
       <form onSubmit={handleSubmit}>
         <label className="auth-form__field">
           <span>Email</span>
-          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input type="email" required maxLength={255} value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
         <label className="auth-form__field">
           <span>Mật khẩu</span>

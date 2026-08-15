@@ -32,6 +32,7 @@ export default function HomePage() {
   });
   const [status, setStatus] = useState("loading"); // loading | ready | error
   const [categoryStatus, setCategoryStatus] = useState("loading");
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -86,7 +87,7 @@ export default function HomePage() {
     return () => {
       cancelled = true;
     };
-  }, [page, query, category]);
+  }, [page, query, category, retryKey]);
 
   const hasFilters = Boolean(query || category);
   const resultLabel = useMemo(() => {
@@ -176,9 +177,12 @@ export default function HomePage() {
       <section className="home__list">
         {status === "loading" && <p className="home__status">Đang tải danh sách quán…</p>}
         {status === "error" && (
-          <p className="home__status home__status--error">
-            Không tải được danh sách quán. Kiểm tra backend đã chạy chưa (mặc định http://localhost:8080).
-          </p>
+          <div className="home__status home__status--error" role="alert">
+            <p>Không tải được danh sách quán. Vui lòng thử lại.</p>
+            <button type="button" className="home__retry" onClick={() => setRetryKey((key) => key + 1)}>
+              Thử lại
+            </button>
+          </div>
         )}
         {status === "ready" && restaurants.length === 0 && (
           <div className="home__empty-state">

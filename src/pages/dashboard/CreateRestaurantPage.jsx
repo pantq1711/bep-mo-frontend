@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { createRestaurant } from "../../api/restaurants";
+import { getApiErrorMessage } from "../../api/errors";
 import "./CreateRestaurantPage.css";
 
 export default function CreateRestaurantPage() {
@@ -28,7 +29,7 @@ export default function CreateRestaurantPage() {
       reload();
       navigate("/dashboard", { replace: true });
     } catch (err) {
-      setError(err.response?.data?.message ?? "Không tạo được hồ sơ quán. Kiểm tra lại thông tin.");
+      setError(getApiErrorMessage(err, "Không tạo được hồ sơ quán. Kiểm tra lại thông tin."));
     } finally {
       setSubmitting(false);
     }
@@ -54,7 +55,7 @@ export default function CreateRestaurantPage() {
 
         <label className="create-restaurant__field">
           <span>Loại hình (tuỳ chọn)</span>
-          <input value={form.category} onChange={update("category")} placeholder="Vd: Bún phở, Cơm văn phòng..." />
+          <input value={form.category} onChange={update("category")} maxLength={80} placeholder="Vd: Bún phở, Cơm văn phòng..." />
         </label>
 
         <label className="create-restaurant__field">

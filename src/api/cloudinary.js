@@ -1,3 +1,5 @@
+const CLOUDINARY_UPLOAD_TIMEOUT_MS = 180_000;
+
 /**
  * Direct browser upload using a backend-issued signed capability.
  * The frontend never receives the Cloudinary API secret.
@@ -30,6 +32,7 @@ export function uploadToCloudinary(file, uploadSession, { onProgress } = {}) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", uploadSession.uploadUrl);
+    xhr.timeout = CLOUDINARY_UPLOAD_TIMEOUT_MS;
 
     xhr.upload.addEventListener("progress", (event) => {
       if (!event.lengthComputable || typeof onProgress !== "function") return;
@@ -80,6 +83,9 @@ export function uploadToCloudinary(file, uploadSession, { onProgress } = {}) {
     });
 
     xhr.addEventListener("error", () => reject(new Error("Không kết nối được Cloudinary.")));
+    xhr.addEventListener("timeout", () =>
+      reject(new Error("Upload Cloudinary quá 180 giây. Vui lòng kiểm tra mạng và thử lại.")),
+    );
     xhr.addEventListener("abort", () => reject(new Error("Upload Cloudinary đã bị huỷ.")));
     xhr.send(formData);
   });

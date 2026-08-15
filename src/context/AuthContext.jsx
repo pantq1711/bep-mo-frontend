@@ -32,17 +32,19 @@ export function AuthProvider({ children }) {
     setAccessToken(data.accessToken);
     setRefreshToken(data.refreshToken);
     const claims = decodeJwtPayload(data.accessToken);
-    setUser(claims ? { userId: claims.sub, email: claims.email, role: claims.role } : null);
+    const nextUser = claims ? { userId: claims.sub, email: claims.email, role: claims.role } : null;
+    setUser(nextUser);
+    return nextUser;
   }
 
   async function login(email, password) {
     const data = await authApi.login(email, password);
-    applyAuthResponse(data);
+    return applyAuthResponse(data);
   }
 
   async function register(email, password) {
     const data = await authApi.register(email, password);
-    applyAuthResponse(data);
+    return applyAuthResponse(data);
   }
 
   async function logout() {

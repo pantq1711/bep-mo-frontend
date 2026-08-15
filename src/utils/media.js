@@ -1,28 +1,45 @@
+const VIDEO_METADATA_TIMEOUT_MS = 8_000;
+
 export function readVideoDuration(file) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const video = document.createElement("video");
+    let settled = false;
 
     function cleanup() {
+      video.onloadedmetadata = null;
+      video.onerror = null;
       URL.revokeObjectURL(url);
       video.removeAttribute("src");
       video.load();
     }
 
+    function finish(callback, value) {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeoutId);
+      cleanup();
+      callback(value);
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      // Browser metadata parsing is only a fast client-side guard. If it stalls,
+      // let the trusted backend/Cloudinary verification decide the duration.
+      finish(resolve, null);
+    }, VIDEO_METADATA_TIMEOUT_MS);
+
     video.preload = "metadata";
     video.onloadedmetadata = () => {
       const duration = video.duration;
-      cleanup();
 
       if (!Number.isFinite(duration) || duration <= 0) {
-        reject(new Error("Không đọc được thời lượng video."));
+        finish(reject, new Error("Không đọc được thời lượng video."));
         return;
       }
-      resolve(duration);
+      finish(resolve, duration);
     };
     video.onerror = () => {
-      cleanup();
-      reject(new Error("Trình duyệt không đọc được metadata của video này."));
+      finish(reject, new Error("Trình duyệt không đọc được metadata của video này."));
     };
     video.src = url;
   });

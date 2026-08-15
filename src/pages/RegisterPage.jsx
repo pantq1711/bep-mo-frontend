@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { getApiErrorMessage } from "../api/errors";
 import "./AuthForm.css";
 
 export default function RegisterPage() {
@@ -25,7 +26,7 @@ export default function RegisterPage() {
       await register(email, password);
       navigate("/");
     } catch (err) {
-      setError(err.response?.data?.message ?? "Đăng ký thất bại, thử lại sau.");
+      setError(getApiErrorMessage(err, "Đăng ký thất bại, thử lại sau."));
     } finally {
       setSubmitting(false);
     }
@@ -39,11 +40,11 @@ export default function RegisterPage() {
       <form onSubmit={handleSubmit}>
         <label className="auth-form__field">
           <span>Email</span>
-          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input type="email" required maxLength={255} value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
         <label className="auth-form__field">
           <span>Mật khẩu (tối thiểu 8 ký tự)</span>
-          <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          <input type="password" required minLength={8} maxLength={100} value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
 
         {error && <p className="auth-form__error">{error}</p>}

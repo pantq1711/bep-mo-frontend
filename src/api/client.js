@@ -2,8 +2,12 @@ import axios from "axios";
 import { getAccessToken, getRefreshToken, setAccessToken, setRefreshToken, clearTokens } from "./tokenStore";
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080/api/v1";
+const BACKEND_TIMEOUT_MS = 30_000;
 
-export const api = axios.create({ baseURL: BASE_URL });
+export const api = axios.create({
+  baseURL: BASE_URL,
+  timeout: BACKEND_TIMEOUT_MS,
+});
 
 api.interceptors.request.use((config) => {
   const token = getAccessToken();
@@ -23,7 +27,11 @@ async function performRefresh() {
   if (!refreshToken) throw new Error("No refresh token");
 
   // Dùng axios trần (không qua interceptor của "api") để tránh đệ quy vô hạn
-  const { data } = await axios.post(`${BASE_URL}/auth/refresh`, { refreshToken });
+  const { data } = await axios.post(
+    `${BASE_URL}/auth/refresh`,
+    { refreshToken },
+    { timeout: BACKEND_TIMEOUT_MS },
+  );
   setAccessToken(data.accessToken);
   setRefreshToken(data.refreshToken); // rotation — refresh token cũ đã bị revoke ở backend
   return data;

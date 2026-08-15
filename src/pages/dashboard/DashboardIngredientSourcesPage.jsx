@@ -6,6 +6,7 @@ import {
   updateIngredientSource,
   deleteIngredientSource,
 } from "../../api/ingredientSources";
+import { getApiErrorMessage } from "../../api/errors";
 import "./DashboardIngredientSourcesPage.css";
 
 const SOURCE_TYPES = [
@@ -56,7 +57,11 @@ export default function DashboardIngredientSourcesPage() {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const payload = { name: form.name, sourceType: form.sourceType, note: form.note || null };
+    const payload = {
+      name: form.name,
+      sourceType: form.sourceType,
+      note: editingId ? form.note : form.note || null,
+    };
     try {
       if (editingId) {
         await updateIngredientSource(restaurant.id, editingId, payload);
@@ -67,7 +72,7 @@ export default function DashboardIngredientSourcesPage() {
       reload();
       reloadDashboard();
     } catch (err) {
-      setError(err.response?.data?.message ?? "Không lưu được nguồn nguyên liệu.");
+      setError(getApiErrorMessage(err, "Không lưu được nguồn nguyên liệu."));
     } finally {
       setBusy(false);
     }

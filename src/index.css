@@ -50,3 +50,26 @@ input {
     transition-duration: 0.01ms !important;
   }
 }
+
+.app__initializing {
+  min-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.app__loading-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--turmeric);
+  animation: app-loading-pulse 1s ease-in-out infinite alternate;
+}
+
+@keyframes app-loading-pulse {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}

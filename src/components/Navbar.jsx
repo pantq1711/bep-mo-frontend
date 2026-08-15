@@ -1,10 +1,13 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import "./Navbar.css";
 
 export default function Navbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const isDashboard = location.pathname.startsWith("/dashboard");
+  const isAdmin = location.pathname.startsWith("/admin");
 
   async function handleLogout() {
     await logout();
@@ -20,8 +23,13 @@ export default function Navbar() {
         {user ? (
           <>
             {user.role === "RESTAURANT_OWNER" && (
-              <Link to="/dashboard" className="navbar__link">
-                Bảng quản lý
+              <Link to={isDashboard ? "/" : "/dashboard"} className="navbar__link">
+                {isDashboard ? "Trang chủ" : "Bảng quản lý"}
+              </Link>
+            )}
+            {user.role === "ADMIN" && (
+              <Link to={isAdmin ? "/" : "/admin"} className="navbar__link">
+                {isAdmin ? "Trang chủ" : "Quản trị"}
               </Link>
             )}
             <span className="navbar__email">{user.email}</span>
